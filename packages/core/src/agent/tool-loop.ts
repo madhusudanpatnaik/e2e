@@ -323,14 +323,17 @@ class LoopRun {
       middleware: {
         // The turn's tool calls in the model's order, read before the SDK
         // dispatches any of them, so the verdict knows what came before it.
-        wrapGenerate: async ({ doGenerate }) => {
+        wrapGenerate: async ({ doGenerate, params }) => {
+          this.downgraded = false;
           const result = await doGenerate();
           this.sentCalls = result.content.flatMap((part) =>
             part.type === 'tool-call' && part.providerExecuted !== true ? [{ toolCallId: part.toolCallId, toolName: part.toolName }] : []);
+          const forced = params.toolChoice?.type === 'required' || params.toolChoice?.type === 'tool';
           // The SDK logs exactly the warnings returned here, so a downgrade the
           // loop handles is taken out before it prints; every other warning,
-          // and every call a custom tool makes, reaches the logger as before.
-          if (!result.warnings.some(isForcedToolChoiceDowngraded)) return result;
+          // warnings on `auto` requests, and every call a custom tool makes
+          // reach the logger as before.
+          if (!forced || !result.warnings?.some(isForcedToolChoiceDowngraded)) return result;
           this.downgraded = true;
           return { ...result, warnings: result.warnings.filter((warning) => !isForcedToolChoiceDowngraded(warning)) };
         },

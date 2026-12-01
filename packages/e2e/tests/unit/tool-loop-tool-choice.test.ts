@@ -287,6 +287,35 @@ describe('tool loop warnings the AI SDK logs', () => {
     expect(emitted.some((message) => message.includes('temperature'))).toBe(true);
     expect(emitted.filter((message) => message.includes('toolChoice'))).toEqual([]);
   });
+
+  it('still prints a toolChoice warning from a request sent with auto', async () => {
+    const emitted = emittedWarnings();
+    const model = installFakeLoopModel(() => ({ toolCalls: [conclude], warnings: [DOWNGRADE] }));
+    const { fixtures } = runtime({ agents: { default: { model } } });
+
+    await fixtures.agent.act('first');
+    await fixtures.agent.act('second');
+
+    expect(loopCalls.map((call) => call.toolChoice)).toEqual(['required', 'auto']);
+    expect(emitted.filter((message) => message.includes('toolChoice'))).toHaveLength(1);
+  });
+
+  it('handles a model result that omits warnings', async () => {
+    const base = installFakeLoopModel(() => [conclude]);
+    const model = {
+      ...base,
+      doGenerate: async (options: Parameters<typeof base.doGenerate>[0]) => {
+        const result = await base.doGenerate(options);
+        const { warnings: _warnings, ...rest } = result;
+        return rest as typeof result;
+      },
+    };
+    const { fixtures, steps } = runtime({ agents: { default: { model } } });
+
+    await fixtures.agent.act('look around');
+
+    expect(steps.all()[0]!.status).toBe('passed');
+  });
 });
 
 describe('tool loop conclusion', () => {
