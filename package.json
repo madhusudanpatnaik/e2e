@@ -1,0 +1,7 @@
+{
+  "name": "e2e-web-error-codes-repro",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "e2e run" },
+  "devDependencies": { "e2e": "latest", "@e2e-dev/web": "latest" }
+}
